@@ -3,33 +3,27 @@ server:
   config:
     persistence:
       defaultStore: default
-      default:
-        driver: "sql"
-        sql:
-          driver: "postgres12"
-          host: "postgres-postgresql.postgres"
-          port: 5432
-          database: "temporal"
-          user: "temporal"
-          password: "temporal"
-          maxConns: 20
-          maxConnLifetime: "1h"
-      visibility:
-        driver: "sql"
-        sql:
-          driver: "postgres12"
-          host: "postgres-postgresql.postgres"
-          port: 5432
-          database: "temporal"
-          user: "temporal"
-          password: "temporal"
-          maxConns: 20
-          maxConnLifetime: "1h"
-cassandra:
-  enabled: false
-elasticsearch:
-  enabled: false
-prometheus:
-  enabled: false
-grafana:
-  enabled: false
+      visibilityStore: visibility
+      numHistoryShards: 512
+      datastores:
+        default:
+          sql:
+            pluginName: postgres12
+            databaseName: temporal
+            connectAddr: "postgres.default.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: temporal
+            password: temporal
+        visibility:
+          sql:
+            pluginName: postgres12
+            databaseName: temporal_visibility
+            connectAddr: "postgres.default.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: temporal
+            password: temporal
+    namespaces:
+      create: true
+      namespace:
+        - name: test
+          retention: 1d

@@ -4,6 +4,20 @@ templates:
   - server-configmap.yaml
 set:
   server:
+    enabled: true
+    image:
+      tag: 1.32.0
+    config:
+      persistence:
+        defaultStore: default
+        visibilityStore: visibility
+        datastores:
+          default:
+            sql:
+              password: "secret"
+          visibility:
+            sql:
+              password: "secret"
     replicaCount: 2
     resources:
       requests:
@@ -33,6 +47,19 @@ tests:
       - equal:
           path: spec.replicas
           value: 3
+  - it: omits replica count when neither service specific nor service wide is set
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      server:
+        replicaCount: null
+        frontend:
+          replicaCount: null
+    asserts:
+      - notExists:
+          path: spec.replicas
   - it: defaults to service wide resources
     template: templates/server-deployment.yaml
     documentSelector:
@@ -66,3 +93,677 @@ tests:
       - equal:
           path: spec.template.spec.initContainers[0].name
           value: my-init-container
+  - it: includes volume mounts without shim by default
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - exists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name=='config')]
+      - exists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name=='dynamic-config')]
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name=='shims')]
+      - exists:
+          path: spec.template.spec.volumes[?(@.name=='config')]
+      - exists:
+          path: spec.template.spec.volumes[?(@.name=='dynamic-config')]
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name=='shims')]
+  - it: includes volume mounts with shim when enabled
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    set:
+      shims:
+        dockerize: true
+    asserts:
+      - exists:
+          path: spec.template.spec.volumes[?(@.name=='config')]
+      - exists:
+          path: spec.template.spec.volumes[?(@.name=='shims')]
+      - exists:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.name=='shims')]
+  - it: omits prometheus annotations when disabled
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        frontend:
+          metrics:
+            annotations:
+              enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["prometheus.io/job"]
+      - notExists:
+          path: spec.template.metadata.annotations["prometheus.io/scrape"]
+      - notExists:
+          path: spec.template.metadata.annotations["prometheus.io/port"]
+  - it: minReadySeconds defaults to service wide resources
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        minReadySeconds: 10
+    asserts:
+      - equal:
+          path: spec.minReadySeconds
+          value: 10
+  - it: minReadySeconds favours service specific resources
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        minReadySeconds: 10
+        frontend:
+          minReadySeconds: 30
+    asserts:
+      - equal:
+          path: spec.minReadySeconds
+          value: 30
+  - it: terminationGracePeriodSeconds is null by default
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: null
+  - it: terminationGracePeriodSeconds favors service specific resources
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        terminationGracePeriodSeconds: 30
+        frontend:
+          terminationGracePeriodSeconds: 60
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+  - it: renders log config with defaults
+    template: templates/server-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: "stdout: true"
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: 'level: "debug,info"'
+      - notMatchRegex:
+          path: data["config_template.yaml"]
+          pattern: "outputFile:"
+      - notMatchRegex:
+          path: data["config_template.yaml"]
+          pattern: "format:"
+  - it: renders log config with overrides
+    template: templates/server-configmap.yaml
+    set:
+      server:
+        config:
+          logstdOut: false
+          logLevel: warn
+          logOutputFile: /var/log/temporal.log
+          logFormat: json
+    asserts:
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: "stdout: false"
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: 'level: "warn"'
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: 'outputFile: "/var/log/temporal.log"'
+      - matchRegex:
+          path: data["config_template.yaml"]
+          pattern: 'format: "json"'
+  - it: deploymentStrategy defaults to service wide resources
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        deploymentStrategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 25%
+            maxUnavailable: 25%
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+      - equal:
+          path: spec.strategy.rollingUpdate.maxSurge
+          value: 25%
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 25%
+  - it: deploymentStrategy favours service specific resources
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        deploymentStrategy:
+          type: Recreate
+        frontend:
+          deploymentStrategy:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 1
+              maxUnavailable: 0
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+      - equal:
+          path: spec.strategy.rollingUpdate.maxSurge
+          value: 1
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+  - it: worker readinessProbe defaults to empty
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-worker")].kind'
+      value: Deployment
+      matchMany: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe
+  - it: non-worker readinessProbe defaults to tcpSocket
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name != "RELEASE-NAME-temporal-worker")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        internal-frontend:
+          enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe.grpc
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: rpc
+  - it: readinessProbe is set for frontend service
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-frontend")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        frontend:
+          readinessProbe:
+            grpc:
+              port: 9999
+              service: temporal.api.workflowservice.v1.WorkflowService
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.grpc.port
+          value: 9999
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.grpc.service
+          value: temporal.api.workflowservice.v1.WorkflowService
+  - it: readinessProbe is set for history service
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-history")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        history:
+          readinessProbe:
+            initialDelaySeconds: 300
+            tcpSocket:
+              port: rpc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.initialDelaySeconds
+          value: 300
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: rpc
+  - it: worker livenessProbe defaults to empty
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-worker")].kind'
+      value: Deployment
+      matchMany: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+  - it: non-worker livenessProbe defaults to tcpSocket
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name != "RELEASE-NAME-temporal-worker")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        internal-frontend:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.initialDelaySeconds
+          value: 150
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.tcpSocket.port
+          value: rpc
+  - it: livenessProbe is set for all services
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name != "RELEASE-NAME-temporal-worker")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        livenessProbe:
+          timeoutSeconds: 5
+          failureThreshold: 6
+          tcpSocket:
+            port: rpc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.timeoutSeconds
+          value: 5
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.failureThreshold
+          value: 6
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe.initialDelaySeconds
+  - it: livenessProbe is set for history service
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$[?(@.metadata.name == "RELEASE-NAME-temporal-history")].kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        history:
+          livenessProbe:
+            initialDelaySeconds: 300
+            periodSeconds: 20
+            tcpSocket:
+              port: rpc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.initialDelaySeconds
+          value: 300
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.periodSeconds
+          value: 20
+
+  - it: additional environment variables are set on all services
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: '$.kind'
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        additionalEnv:
+          - name: HELLO
+            value: world
+        additionalEnvSecretName: secret-env
+        additionalEnvConfigMapName: configmap-env
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="HELLO")].value
+          value: world
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: secret-env
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[1].configMapRef.name
+          value: configmap-env
+
+  - it: injects secondary visibility store password env var when configured
+    template: templates/server-deployment.yaml
+    set:
+      server:
+        config:
+          persistence:
+            defaultStore: default
+            visibilityStore: visibility
+            secondaryVisibilityStore: secondary-visibility
+            datastores:
+              default:
+                sql:
+                  password: "secret"
+              visibility:
+                elasticsearch:
+                  password: "secret"
+              secondary-visibility:
+                elasticsearch:
+                  password: "secret2"
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TEMPORAL_SECONDARY_VISIBILITY_STORE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-temporal-secondary-visibility-store
+                key: password
+
+  - it: does not inject secondary visibility env var when not configured
+    template: templates/server-deployment.yaml
+    set:
+      server:
+        config:
+          persistence:
+            defaultStore: default
+            visibilityStore: visibility
+            datastores:
+              default:
+                sql:
+                  password: "secret"
+              visibility:
+                elasticsearch:
+                  password: "secret"
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TEMPORAL_SECONDARY_VISIBILITY_STORE_PASSWORD
+
+  - it: schedulerName, runtimeClassName and priorityClassName are unset by default
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.schedulerName
+      - notExists:
+          path: spec.template.spec.runtimeClassName
+      - notExists:
+          path: spec.template.spec.priorityClassName
+
+  - it: schedulerName, runtimeClassName and priorityClassName default to service wide values
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    set:
+      server:
+        schedulerName: my-scheduler
+        runtimeClassName: my-runtime-class
+        priorityClassName: my-priority-class
+    asserts:
+      - equal:
+          path: spec.template.spec.schedulerName
+          value: my-scheduler
+      - equal:
+          path: spec.template.spec.runtimeClassName
+          value: my-runtime-class
+      - equal:
+          path: spec.template.spec.priorityClassName
+          value: my-priority-class
+
+  - it: schedulerName, runtimeClassName and priorityClassName favour service specific values
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      server:
+        schedulerName: my-scheduler
+        runtimeClassName: my-runtime-class
+        priorityClassName: my-priority-class
+        frontend:
+          schedulerName: frontend-scheduler
+          runtimeClassName: frontend-runtime-class
+          priorityClassName: frontend-priority-class
+    asserts:
+      - equal:
+          path: spec.template.spec.schedulerName
+          value: frontend-scheduler
+      - equal:
+          path: spec.template.spec.runtimeClassName
+          value: frontend-runtime-class
+      - equal:
+          path: spec.template.spec.priorityClassName
+          value: frontend-priority-class
+
+  - it: uses global service account by default
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    set:
+      serviceAccount:
+        create: true
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-temporal
+
+  - it: uses default service account when serviceAccount.create is false
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: .kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: default
+
+  - it: uses per-service SA for frontend when configured
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      serviceAccount:
+        create: true
+      server:
+        frontend:
+          serviceAccount:
+            create: true
+            name: my-frontend-sa
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: my-frontend-sa
+
+  - it: other services still use global SA when only frontend has per-service SA
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-history
+    set:
+      serviceAccount:
+        create: true
+      server:
+        frontend:
+          serviceAccount:
+            create: true
+            name: my-frontend-sa
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-temporal
+
+  - it: uses auto-generated name for per-service SA when name is not set
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      server:
+        frontend:
+          serviceAccount:
+            create: true
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-temporal-frontend
+
+  - it: falls back to global SA when per-service serviceAccount is empty
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      serviceAccount:
+        create: true
+      server:
+        frontend:
+          serviceAccount: {}
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-temporal
+
+  - it: uses custom name from per-service SA without create
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-frontend
+    set:
+      server:
+        frontend:
+          serviceAccount:
+            create: false
+            name: externally-managed-sa
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: externally-managed-sa
+
+  - it: uses server.image for all services by default
+    template: templates/server-deployment.yaml
+    set:
+      server:
+        image:
+          repository: example.com/temporal/server
+          tag: 1.2.3
+          pullPolicy: Always
+        internal-frontend:
+          enabled: true
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example.com/temporal/server:1.2.3
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: Always
+
+  - it: overrides the image for a single service only
+    template: templates/server-deployment.yaml
+    set:
+      server:
+        frontend:
+          image:
+            repository: example.com/custom/server
+            tag: custom-1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example.com/custom/server:custom-1
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-frontend
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: temporalio/server:1.32.0
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-history
+
+  - it: falls back to server.image per field
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-matching
+    set:
+      server:
+        matching:
+          image:
+            tag: canary
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: temporalio/server:canary
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+
+  - it: overrides pullPolicy for internal-frontend
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-internal-frontend
+    set:
+      server:
+        internal-frontend:
+          enabled: true
+          image:
+            pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: temporalio/server:1.32.0
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: Always
+
+  - it: falls back to server.image when a service image is null
+    template: templates/server-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-temporal-history
+    set:
+      server:
+        history:
+          image: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: temporalio/server:1.32.0
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent

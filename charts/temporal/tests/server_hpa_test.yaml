@@ -1,0 +1,232 @@
+suite: test server hpa
+templates:
+  - server-hpa.yaml
+release:
+  namespace: target-namespace
+set:
+  server:
+    enabled: true
+tests:
+  - it: does not create any hpa by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates an hpa for frontend when autoscaling is enabled
+    set:
+      server:
+        frontend:
+          autoscaling:
+            enabled: true
+            minReplicas: 2
+            maxReplicas: 5
+            targetCPU: 60
+            targetMemory: 80
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: HorizontalPodAutoscaler
+      - isAPIVersion:
+          of: autoscaling/v2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-frontend
+      - equal:
+          path: metadata.namespace
+          value: target-namespace
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: frontend
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: Deployment
+            name: RELEASE-NAME-temporal-frontend
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 5
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: memory
+                target:
+                  type: Utilization
+                  averageUtilization: 80
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization
+                  averageUtilization: 60
+
+  - it: creates one hpa per autoscaled service
+    set:
+      server:
+        frontend:
+          autoscaling:
+            enabled: true
+        matching:
+          autoscaling:
+            enabled: true
+        worker:
+          autoscaling:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-frontend
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-matching
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-temporal-worker
+        documentIndex: 2
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: RELEASE-NAME-temporal-worker
+        documentIndex: 2
+
+  - it: uses the chart default limits and targets
+    set:
+      server:
+        matching:
+          autoscaling:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.minReplicas
+          value: 1
+      - equal:
+          path: spec.maxReplicas
+          value: 2
+      - equal:
+          path: spec.metrics[0].resource.name
+          value: memory
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 75
+      - equal:
+          path: spec.metrics[1].resource.name
+          value: cpu
+      - equal:
+          path: spec.metrics[1].resource.target.averageUtilization
+          value: 75
+
+  - it: never creates an hpa for history
+    set:
+      server:
+        history:
+          autoscaling:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not create an hpa for a disabled service
+    set:
+      server:
+        frontend:
+          enabled: false
+          autoscaling:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not create any hpa when the server is disabled
+    set:
+      server:
+        enabled: false
+        frontend:
+          autoscaling:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: falls back to the service replicaCount for min and max replicas
+    set:
+      server:
+        replicaCount: 2
+        frontend:
+          replicaCount: 4
+          autoscaling:
+            enabled: true
+            minReplicas: null
+            maxReplicas: null
+    asserts:
+      - equal:
+          path: spec.minReplicas
+          value: 4
+      - equal:
+          path: spec.maxReplicas
+          value: 4
+
+  - it: falls back to the global server replicaCount for min and max replicas
+    set:
+      server:
+        replicaCount: 3
+        frontend:
+          autoscaling:
+            enabled: true
+            minReplicas: null
+            maxReplicas: null
+    asserts:
+      - equal:
+          path: spec.minReplicas
+          value: 3
+      - equal:
+          path: spec.maxReplicas
+          value: 3
+
+  - it: renders only the cpu metric when targetMemory is unset
+    set:
+      server:
+        frontend:
+          autoscaling:
+            enabled: true
+            targetCPU: 50
+            targetMemory: null
+    asserts:
+      - lengthEqual:
+          path: spec.metrics
+          count: 1
+      - equal:
+          path: spec.metrics[0].resource.name
+          value: cpu
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 50
+
+  - it: renders only the memory metric when targetCPU is unset
+    set:
+      server:
+        frontend:
+          autoscaling:
+            enabled: true
+            targetCPU: null
+            targetMemory: 70
+    asserts:
+      - lengthEqual:
+          path: spec.metrics
+          count: 1
+      - equal:
+          path: spec.metrics[0].resource.name
+          value: memory
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 70
