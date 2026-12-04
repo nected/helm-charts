@@ -11531,6 +11531,28 @@ entries:
   temporal:
   - apiVersion: v2
     appVersion: 1.32.3
+    created: "2026-12-04T10:39:13.977024808Z"
+    description: Temporal is a distributed, scalable, durable, and highly available
+      orchestration engine to execute asynchronous long-running business logic in
+      a scalable and resilient way.
+    digest: 2f239780529c022a812d1e9dbb2f4e6c33d31d728478f9a2bef454254dd2ba4d
+    home: https://temporal.io/
+    keywords:
+    - temporal
+    - workflow
+    - orchestration
+    maintainers:
+    - name: temporalio
+      url: https://temporal.io/
+    name: temporal
+    sources:
+    - https://github.com/temporalio/temporal
+    type: application
+    urls:
+    - https://github.com/nected/helm-charts/releases/download/temporal-1.8.2/temporal-1.8.2.tgz
+    version: 1.8.2
+  - apiVersion: v2
+    appVersion: 1.32.3
     created: "2026-12-04T06:23:03.466791448Z"
     description: Temporal is a distributed, scalable, durable, and highly available
       orchestration engine to execute asynchronous long-running business logic in
@@ -14763,4 +14785,4 @@ entries:
     urls:
     - https://github.com/nected/helm-charts/releases/download/vidhaan-router-0.1.1/vidhaan-router-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-04T06:23:03.467527478Z"
+generated: "2026-12-04T10:39:13.978492893Z"
