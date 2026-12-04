@@ -2,12 +2,15 @@
 nameOverride: "nected-temporal"
 fullnameOverride: "nected-temporal"
 
-NECTED_PG_HOST: &pgHost datastore-postgresql
+NECTED_PG_HOST: &pgHost datastore-postgresql:5432
 NECTED_PG_USER: &pgUser nected
 NECTED_PG_PASSWORD: &pgPassword psqlPass123
-NECTED_PG_PORT: &pgPort 5432
 NECTED_PG_TLS_ENABLED: &pgTlsEnabled false
 NECTED_PG_HOST_VERIFICATIO: &pgHostVerification false
+NECTED_ELASTIC_HOSTS: &elasticHost elasticsearch-master:9200
+NECTED_ELASTIC_USER: &elasticUser elastic
+NECTED_ELASTIC_PASSWORD: &elasticPassword esPass123
+NECTED_ELASTIC_SCHEME: &elasticScheme http
 
 server:
   enabled: true
@@ -20,8 +23,6 @@ server:
       constraints: {}
   config:
     logLevel: "debug,info"
-    # IMPORTANT: This value cannot be changed, once it's set.
-    numHistoryShards: 256
     dcRedirectionPolicy:
       policy: "selected-apis-forwarding"
       toDC: ""
@@ -41,38 +42,38 @@ server:
           rpcAddress: "0.0.0.0:7233"
     persistence:
       defaultStore: default
-      default:
-        driver: "sql"
-        sql:
-          driver: "postgres12"
-          database: temporal
-          maxConns: 20
-          maxIdleConns: 10
-          maxConnLifetime: "1h"
-          # if external use external host address & credentials
-          host: *pgHost
-          port: *pgPort
-          user: *pgUser
-          password: *pgPassword
-          tls:
-           enabled: *pgTlsEnabled
-           enableHostVerification: *pgHostVerification
-      visibility:
-        driver: "sql"
-        sql:
-          driver: "postgres12"
-          database: temporal_visibility
-          maxConns: 20
-          maxIdleConns: 10
-          maxConnLifetime: "1h"
-          # if external use external host address & credentials
-          host: *pgHost
-          port: *pgPort
-          user: *pgUser
-          password: *pgPassword
-          tls:
-            enabled: *pgTlsEnabled
-            enableHostVerification: *pgHostVerification
+      visibilityStore: visibility
+      numHistoryShards: 256
+      datastores:
+        default:
+          sql:
+            createDatabase: true
+            manageSchema: true
+            pluginName: postgres12
+            driverName: postgres12
+            databaseName: temporal
+            connectAddr: *pgHost
+            connectProtocol: tcp
+            user: *pgUser
+            password: *pgPassword
+            maxConns: 20
+            maxConnLifetime: 1h
+            maxIdleConns: 10
+            tls:
+              enableHostVerification: *pgHostVerification
+              enabled: *pgTlsEnabled
+        visibility:
+          elasticsearch:
+            manageSchema: true
+            version: v7
+            url:
+              scheme: *elasticScheme
+              host: *elasticHost
+            username: *elasticUser
+            password: *elasticPassword
+            logLevel: error
+            indices:
+              visibility: temporal_visibility_v1
   frontend:
     replicaCount: 1
     autoscaling:
@@ -115,28 +116,3 @@ server:
       requests:
         cpu: 250m
         memory: 256Mi
-
-admintools:
-  enabled: false
-web:
-  enabled: false
-
-schema:
-  createDatabase:
-    enabled: true
-  setup:
-    enabled: true
-  update:
-    enabled: true
-
-elasticsearch:
-  external: false
-  enabled: false
-prometheus:
-  enabled: false
-grafana:
-  enabled: false
-cassandra:
-  enabled: false
-mysql:
-  enabled: false
