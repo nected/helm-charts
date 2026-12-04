@@ -136,12 +136,15 @@ NECTED_UI_USER_PASSWORD: &uiUserPassword devPass123
 ### 🗄️ Configure PostgreSQL
 1. In `temporal-values.yaml`:
 ```
-NECTED_PG_HOST: &pgHost datastore-postgresql
+NECTED_PG_HOST: &pgHost datastore-postgresql:5432
 NECTED_PG_USER: &pgUser nected
 NECTED_PG_PASSWORD: &pgPassword psqlPass123
-NECTED_PG_PORT: &pgPort 5432
 NECTED_PG_TLS_ENABLED: &pgTlsEnabled false
 NECTED_PG_HOST_VERIFICATIO: &pgHostVerification false
+NECTED_ELASTIC_HOSTS: &elasticHost elasticsearch-master:9200
+NECTED_ELASTIC_USER: &elasticUser elastic
+NECTED_ELASTIC_PASSWORD: &elasticPassword esPass123
+NECTED_ELASTIC_SCHEME: &elasticScheme http
 ```
 2. In `nected-values.yaml`:
 ```
