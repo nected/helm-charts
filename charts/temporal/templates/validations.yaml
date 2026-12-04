@@ -1,0 +1,3 @@
+{{- /* NECTED CUSTOMIZATION: report legacy 0.54.x values with migration steps before upstream's check. */ -}}
+{{- include "nected.legacyValuesGuard" . -}}
+{{- include "temporal.validateDeprecations" . -}}

@@ -3,7 +3,7 @@ fullnameOverride: ""
 # Chart debug mode
 # (eg. disable helm hook delete policy)
 debug: false
-imagePullSecrets: {}
+imagePullSecrets: []
 # Custom Service account management
 serviceAccount:
   # Whether to create service account or not
@@ -16,24 +16,27 @@ serviceAccount:
   extraAnnotations:
 additionalAnnotations: {}
 additionalLabels: {}
+# Array of extra K8s manifests to deploy
+extraObjects: []
 server:
   enabled: true
-  sidecarContainers: []
   image:
     repository: temporalio/server
-    tag: 1.26.2
+    tag: 1.32.2
     pullPolicy: IfNotPresent
   # Global default settings (can be overridden per service)
-  replicaCount: 1
+  # replicaCount: 1
+  # readinessProbe: {}
+  # A value replaces the built-in tcpSocket probe whole.
+  # livenessProbe: {}
   metrics:
-    # Annotate pods directly with Prometheus annotations.
-    # Use this if you installed Prometheus from a Helm chart.
+    # Annotate pods and services directly with the following Prometheus annotations.
+    # prometheus.io/job
+    # prometheus.io/port
+    # prometheus.io/scheme
+    # prometheus.io/scrape
     annotations:
       enabled: true
-    # Additional tags to be added to Prometheus metrics
-    tags: {}
-    # Tags to be excluded in Prometheus metrics
-    excludeTags: {}
     # Enable Prometheus ServiceMonitor
     # Use this if you installed the Prometheus Operator (https://github.com/coreos/prometheus-operator).
     serviceMonitor:
@@ -62,10 +65,9 @@ server:
       #   sourceLabels:
       #   - __name__
       #   targetLabel: __name__
-    prometheus:
-      timerType: histogram
   deploymentLabels: {}
   deploymentAnnotations: {}
+  deploymentStrategy: {}
   podAnnotations: {}
   podLabels: {}
   secretLabels: {}
@@ -84,20 +86,66 @@ server:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  # Default scheduling values for all server services. Each service can override these below.
+  schedulerName: ""
+  runtimeClassName: ""
+  priorityClassName: ""
+  minReadySeconds: 0
+  terminationGracePeriodSeconds: null
   additionalVolumes: []
   additionalVolumeMounts: []
   additionalEnv: []
+  additionalEnvSecretName: ""
+  additionalEnvConfigMapName: ""
+  # Wire TLS for the Temporal server without hand-writing volumes, mounts and
+  # config.tls. Point each section at an existing kubernetes.io/tls secret
+  # (tls.crt + tls.key, plus ca.crt for verification). The secret can come from
+  # cert-manager, external-secrets, or be created by hand; the chart does not
+  # create it. Enabling a section mounts the secret and generates the matching
+  # `server.config.tls` block. Anything you set under `server.config.tls` is
+  # deep-merged on top, so individual fields remain overridable.
+  tls:
+    internode:
+      enabled: false
+      # Existing secret with tls.crt, tls.key and ca.crt for internode traffic.
+      secretName: ""
+      # Where the secret is mounted in the server containers.
+      mountPath: /etc/temporal/tls/internode
+      # Require and verify client certificates on internode connections.
+      requireClientAuth: true
+      # DNS name clients expect in the server certificate (a SAN on the cert).
+      # Host verification is always on for internode, so this is required when
+      # internode.enabled is true.
+      serverName: ""
+    frontend:
+      enabled: false
+      secretName: ""
+      mountPath: /etc/temporal/tls/frontend
+      # Require and verify client certificates on frontend connections (mutual
+      # TLS). The chart's own CLI pods (admintools, namespace job, health check)
+      # and the Web UI present a client certificate automatically; the internal
+      # server components present the internode certificate, so enable
+      # server.tls.internode and issue every certificate from a CA the frontend
+      # trusts when turning this on.
+      requireClientAuth: false
+      # DNS name clients expect in the frontend certificate (a SAN on the cert).
+      # Required when frontend.enabled is true.
+      serverName: ""
+  # for sidecar containers, add containers here with restartPolicy: Always
   additionalInitContainers: []
+  # publicClientHostPort: "temporal-frontend.example.svc:7233"
   securityContext:
     fsGroup: 1000
     runAsUser: 1000
   config:
     logLevel: "debug,info"
-    # IMPORTANT: This value cannot be changed, once it's set.
-    numHistoryShards: 512
     # Define your TLS configuration here. See https://docs.temporal.io/references/configuration#tls
-    # for configuration options. You must also use `server.additionalVolumeMounts` and `server.additionalVolumes`
-    # to mount certificates (from Secret or ConfigMap etc) to the path you use below.
+    # for configuration options. For most setups prefer the `server.tls` stanza
+    # above, which mounts the certificates and generates this block for you; use
+    # this only for advanced fields or to override what `server.tls` generates.
+    # If you configure TLS here directly you must also use
+    # `server.additionalVolumeMounts` and `server.additionalVolumes` to mount the
+    # certificates to the paths you reference below.
     # tls:
     #   internode:
     #     server:
@@ -134,81 +182,157 @@ server:
     #   claimMapper: default
     persistence:
       defaultStore: default
-      additionalStores: {}
-      default:
-        driver: "cassandra"
-        cassandra:
-          hosts: []
-          # port: 9042
-          keyspace: "temporal"
-          user: "user"
-          password: "password"
-          existingSecret: ""
-          replicationFactor: 1
-          # datacenter: "us-east-1a"
-          # maxQPS: 1000
-          # maxConns: 2
-          consistency:
-            default:
-              consistency: "local_quorum"
-              serialConsistency: "local_serial"
-        sql:
-          driver: "mysql"
-          host: "mysql"
-          port: 3306
-          database: "temporal"
-          user: "temporal"
-          password: "temporal"
-          existingSecret: ""
-          secretName: ""
-          maxConns: 20
-          maxConnLifetime: "1h"
-          # connectAttributes:
-          # tx_isolation: 'READ-COMMITTED'
-      visibility:
-        driver: "cassandra"
-        cassandra:
-          hosts: []
-          # port: 9042
-          keyspace: "temporal_visibility"
-          user: "user"
-          password: "password"
-          existingSecret: ""
-          # datacenter: "us-east-1a"
-          # maxQPS: 1000
-          # maxConns: 2
-          replicationFactor: 1
-          consistency:
-            default:
-              consistency: "local_quorum"
-              serialConsistency: "local_serial"
-        sql:
-          driver: "mysql"
-          host: "mysql"
-          port: 3306
-          database: "temporal_visibility"
-          user: "temporal"
-          password: "temporal"
-          existingSecret: ""
-          secretName: ""
-          maxConns: 20
-          maxConnLifetime: "1h"
-          # connectAttributes:
-          #   tx_isolation: 'READ-COMMITTED'
+      visibilityStore: visibility
+      # Important: numHistoryShards cannot be changed after the initial deployment.
+      numHistoryShards: 512
+      # Persistence configuration follows the raw Temporal server config format.
+      # Driver is determined by which top-level key is present (cassandra vs sql).
+      # For SQL stores, you can use either connectAddr: "host:port" or separate host/port fields.
+      # Helm-specific fields (existingSecret, secretKey, createDatabase, manageSchema, defaultDb) are stripped before rendering to server config.
+      datastores:
+        default:
+        # Example SQL configuration:
+        # sql:
+        #   createDatabase: false
+        #   manageSchema: false
+        #   defaultDb: postgres  # admin DB for create-database (--defaultdb); e.g. Aiven/Citus: defaultdb
+        #   pluginName: mysql8  # or postgres12, postgres12_pgx
+        #   driverName: mysql8
+        #   databaseName: temporal
+        #   connectAddr: "mysql.example.com:3306"  # preferred format
+        #   connectProtocol: "tcp"
+        #   # OR use separate host/port:
+        #   # host: mysql.example.com
+        #   # port: 3306
+        #   user: temporal_user
+        #   password: ""  # optional, use existingSecret instead
+        #   existingSecret: temporal-db-secret  # Helm-specific, stripped before rendering
+        #   secretKey: password  # Helm-specific, default: password
+        #   # Server v1.31+ alternative to password/existingSecret (SQL datastores
+        #   # only). When set, no password Secret is created and no SQL_PASSWORD
+        #   # env is wired; the server invokes the command per new connection.
+        #   passwordCommand:
+        #     command: my-token-helper
+        #     args: []
+        #     timeout: 30s
+        #   maxConns: 20
+        #   maxIdleConns: 20
+        #   maxConnLifetime: "1h"
+        #   connectAttributes:
+        #     tx_isolation: "READ-COMMITTED"
+        #   tls:
+        #     enabled: true
+        #     caFile: /path/to/ca.pem
+        # Example Cassandra configuration:
+        # cassandra:
+        #   createDatabase: false
+        #   manageSchema: false
+        #   hosts: "host1,host2"
+        #   port: 9042
+        #   keyspace: temporal
+        #   user: cassandra_user
+        #   password: ""  # optional, use existingSecret instead
+        #   existingSecret: temporal-cassandra-secret
+        #   secretKey: password
+        #   replicationFactor: 3
+        #   consistency:
+        #     default:
+        #       consistency: "local_quorum"
+        #       serialConsistency: "local_serial"
+        visibility:
+        # Example SQL configuration (same structure as default.sql):
+        # sql:
+        #   createDatabase: false
+        #   manageSchema: false
+        #   defaultDb: postgres
+        #   pluginName: mysql8
+        #   driverName: mysql8
+        #   databaseName: temporal_visibility
+        #   connectAddr: "mysql.example.com:3306"
+        #   connectProtocol: "tcp"
+        #   user: temporal_user
+        #   existingSecret: temporal-db-secret
+        #   secretKey: password
+        # Example Elasticsearch configuration:
+        # elasticsearch:
+        #   version: v7
+        #   url:
+        #     scheme: http
+        #     host: "elasticsearch:9200"
+        #   username: ""
+        #   password: ""
+        #   existingSecret: temporal-es-secret
+        #   secretKey: password
+        #   logLevel: error
+        #   indices:
+        #     visibility: temporal_visibility_v1
+        #   tls:
+        #     enabled: true
+        #     caFile: /path/to/ca.crt
+        #     certFile: /path/to/client.crt
+        #     keyFile: /path/to/client.key
+        #     serverName: elasticsearch.internal
+        #     enableHostVerification: true
+        #   aws-request-signing:
+        #     credentialProvider: environment  # static, environment, or aws-sdk-default
+        #     region: us-east-1
+        #     static:
+        #       accessKeyID: ""
+        #       secretAccessKey: ""
+        #       token: ""
+        # Additional stores can be added here and will pass through directly
+        # archive:
+        #   sql:
+        #     pluginName: postgres12
+        #     ...
+    metrics:
+      # Additional tags to be added to Prometheus metrics
+      tags: {}
+      # ... All other fields from https://github.com/temporalio/temporal/blob/main/common/metrics/config.go
+      # excludeTags: {}
+      # prefix: ""
+      # etc.
+      prometheus:
+        timerType: histogram
+        listenAddress: "0.0.0.0:9090"
     namespaces:
       # Enable this to create namespaces
       create: false
+      # The namespace-setup job is a one-off admin tools invocation. Like the
+      # admin tools (see admintools.useExternalFrontend) it connects to the
+      # internal-frontend when that is enabled, which grants admin without an
+      # external Authorizer. Set this to true to route it through the external
+      # frontend instead (e.g. when the frontend has an Authorizer and you can
+      # authenticate the job rather than relying on the internal-frontend bypass).
+      useExternalFrontend: false
+      # Use Helm hooks to ensure namespace creation runs as a post-install/post-upgrade step,
+      # after the frontend is created, and is cleaned up automatically on the next release.
+      # Set to false if using Flux, Rancher or Terraform.
+      useHelmHooks: true
       namespace:
         - name: default
           retention: 3d
   frontend:
+    enabled: true
+    image: {}
     service:
       # Evaluated as template
       annotations: {}
       type: ClusterIP
       port: 7233
+      appProtocol: tcp
       membershipPort: 6933
+      membershipAppProtocol: tcp
       httpPort: 7243
+      httpAppProtocol: http
+    # Defaults to a tcpSocket probe; uncomment below for a gRPC probe.
+    # gRPC probes don't yet support TLS (kubernetes/enhancements#4939), so opt in only when TLS is off.
+    readinessProbe: {}
+    livenessProbe: {}
+    # readinessProbe:
+    #   grpc:
+    #     port: 7233
+    #     service: temporal.api.workflowservice.v1.WorkflowService
     ingress:
       enabled: false
       # className:
@@ -233,8 +357,10 @@ server:
       # timerType: histogram
     deploymentLabels: {}
     deploymentAnnotations: {}
+    deploymentStrategy: {}
     podAnnotations: {}
     podLabels: {}
+    serviceLabels: {}
     resources: {}
     nodeSelector: {}
     tolerations: []
@@ -242,23 +368,45 @@ server:
     additionalEnv: []
     containerSecurityContext: {}
     topologySpreadConstraints: []
+    schedulerName: ""
+    runtimeClassName: ""
+    priorityClassName: ""
     podDisruptionBudget: {}
+    # NECTED CUSTOMIZATION: HPA for this service (templates/server-hpa.yaml).
+    # When enabled, the Deployment omits replicas so upgrades do not reset scale.
     autoscaling:
       enabled: false
-      minReplicas: "1"
-      maxReplicas: "2"
-      targetCPU: "75"
-      targetMemory: "75"
-  internalFrontend:
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPU: 75
+      targetMemory: 75
+    serviceAccount: {}
+    # serviceAccount:
+    #   create: false
+    #   name: "frontend-service-account"
+    #   extraAnnotations: {}
+  internal-frontend:
     # Enable this to create internal-frontend
     enabled: false
+    image: {}
     service:
       # Evaluated as template
       annotations: {}
       type: ClusterIP
       port: 7236
+      appProtocol: tcp
       membershipPort: 6936
+      membershipAppProtocol: tcp
       httpPort: 7246
+      httpAppProtocol: http
+    # Defaults to a tcpSocket probe; uncomment below for a gRPC probe.
+    # gRPC probes don't yet support TLS (kubernetes/enhancements#4939), so opt in only when TLS is off.
+    readinessProbe: {}
+    livenessProbe: {}
+    # readinessProbe:
+    #   grpc:
+    #     port: 7236
+    #     service: temporal.api.workflowservice.v1.WorkflowService
     metrics:
       annotations:
         enabled: true
@@ -268,8 +416,10 @@ server:
       # timerType: histogram
     deploymentLabels: {}
     deploymentAnnotations: {}
+    deploymentStrategy: {}
     podAnnotations: {}
     podLabels: {}
+    serviceLabels: {}
     resources: {}
     nodeSelector: {}
     tolerations: []
@@ -277,12 +427,22 @@ server:
     additionalEnv: []
     containerSecurityContext: {}
     topologySpreadConstraints: []
+    schedulerName: ""
+    runtimeClassName: ""
+    priorityClassName: ""
     podDisruptionBudget: {}
+    serviceAccount: {}
   history:
+    enabled: true
+    image: {}
     service:
       # type: ClusterIP
       port: 7234
+      appProtocol: tcp
       membershipPort: 6934
+      membershipAppProtocol: tcp
+    readinessProbe: {}
+    livenessProbe: {}
     metrics:
       annotations:
         enabled: true
@@ -292,58 +452,33 @@ server:
       # timerType: histogram
     deploymentLabels: {}
     deploymentAnnotations: {}
+    deploymentStrategy: {}
     podAnnotations: {}
     podLabels: {}
+    serviceLabels: {}
     resources: {}
     nodeSelector: {}
     tolerations: []
     affinity: {}
     additionalEnv: []
-    additionalEnvSecretName: ""
     containerSecurityContext: {}
     topologySpreadConstraints: []
+    schedulerName: ""
+    runtimeClassName: ""
+    priorityClassName: ""
     podDisruptionBudget: {}
-    autoscaling:
-      enabled: false
-      minReplicas: "1"
-      maxReplicas: "2"
-      targetCPU: "75"
-      targetMemory: "75"
+    serviceAccount: {}
   matching:
+    enabled: true
+    image: {}
     service:
       # type: ClusterIP
       port: 7235
+      appProtocol: tcp
       membershipPort: 6935
-    metrics:
-      annotations:
-        enabled: false
-      serviceMonitor: {}
-      # enabled: false
-      prometheus: {}
-      # timerType: histogram
-    deploymentLabels: {}
-    deploymentAnnotations: {}
-    podAnnotations: {}
-    podLabels: {}
-    resources: {}
-    nodeSelector: {}
-    tolerations: []
-    affinity: {}
-    additionalEnv: []
-    containerSecurityContext: {}
-    topologySpreadConstraints: []
-    podDisruptionBudget: {}
-    autoscaling:
-      enabled: false
-      minReplicas: "1"
-      maxReplicas: "2"
-      targetCPU: "75"
-      targetMemory: "75"
-  worker:
-    service:
-      # type: ClusterIP
-      port: 7239
-      membershipPort: 6939
+      membershipAppProtocol: tcp
+    readinessProbe: {}
+    livenessProbe: {}
     metrics:
       annotations:
         enabled: true
@@ -353,8 +488,10 @@ server:
       # timerType: histogram
     deploymentLabels: {}
     deploymentAnnotations: {}
+    deploymentStrategy: {}
     podAnnotations: {}
     podLabels: {}
+    serviceLabels: {}
     resources: {}
     nodeSelector: {}
     tolerations: []
@@ -362,18 +499,76 @@ server:
     additionalEnv: []
     containerSecurityContext: {}
     topologySpreadConstraints: []
+    schedulerName: ""
+    runtimeClassName: ""
+    priorityClassName: ""
     podDisruptionBudget: {}
+    # NECTED CUSTOMIZATION: HPA for this service (templates/server-hpa.yaml).
+    # When enabled, the Deployment omits replicas so upgrades do not reset scale.
     autoscaling:
       enabled: false
-      minReplicas: "1"
-      maxReplicas: "2"
-      targetCPU: "75"
-      targetMemory: "75"
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPU: 75
+      targetMemory: 75
+    serviceAccount: {}
+  worker:
+    enabled: true
+    image: {}
+    service:
+      # type: ClusterIP
+      port: 7239
+      appProtocol: tcp
+      membershipPort: 6939
+      membershipAppProtocol: tcp
+    readinessProbe: {}
+    livenessProbe: {}
+    metrics:
+      annotations:
+        enabled: true
+      serviceMonitor: {}
+      # enabled: false
+      prometheus: {}
+      # timerType: histogram
+    deploymentLabels: {}
+    deploymentAnnotations: {}
+    deploymentStrategy: {}
+    podAnnotations: {}
+    podLabels: {}
+    serviceLabels: {}
+    resources: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    additionalEnv: []
+    containerSecurityContext: {}
+    topologySpreadConstraints: []
+    schedulerName: ""
+    runtimeClassName: ""
+    priorityClassName: ""
+    podDisruptionBudget: {}
+    # NECTED CUSTOMIZATION: HPA for this service (templates/server-hpa.yaml).
+    # When enabled, the Deployment omits replicas so upgrades do not reset scale.
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPU: 75
+      targetMemory: 75
+    serviceAccount: {}
 admintools:
-  enabled: true
+  enabled: false
+  # By default the admin tools connect to the internal-frontend when it is
+  # enabled, which grants admin access without an external Authorizer. Set this
+  # to true to connect through the external frontend instead (e.g. when the
+  # frontend has an Authorizer and you supply credentials via additionalEnv). If
+  # server TLS is enabled the chart mounts the matching certificate (internode
+  # for the internal-frontend, frontend for the external frontend) and sets the
+  # TEMPORAL_TLS_* env; this is skipped when a custom temporalAddress is set.
+  useExternalFrontend: false
   image:
     repository: temporalio/admin-tools
-    tag: 1.26.2
+    tag: "1.32.2"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
@@ -381,34 +576,57 @@ admintools:
     annotations: {}
   deploymentLabels: {}
   deploymentAnnotations: {}
+  deploymentStrategy: {}
   podLabels: {}
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  schedulerName: ""
+  runtimeClassName: ""
+  priorityClassName: ""
   additionalVolumes: []
   additionalVolumeMounts: []
   additionalEnv: []
   additionalEnvSecretName: ""
+  additionalEnvConfigMapName: ""
+  # temporalAddress: "localhost:7233"
+  # for sidecar containers, add containers here with restartPolicy: Always
   additionalInitContainers: []
   resources: {}
   containerSecurityContext: {}
   securityContext: {}
+  minReadySeconds: 0
   podDisruptionBudget: {}
+  serviceAccount: {}
 web:
-  enabled: true
-  replicaCount: 1
+  # additionalInitContainers: []
+  enabled: false
+  # replicaCount: 1
   image:
     repository: temporalio/ui
-    tag: 2.33.0
+    tag: 2.56.4
     pullPolicy: IfNotPresent
   service:
     # set type to NodePort if access to web needs access from outside the cluster
     # for more info see https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types
     type: ClusterIP
+    # The below clusterIP setting can be set to "None" to make the temporal-web service headless.
+    # Note that this requires the web.service.type to be the default ClusterIP value.
+    # clusterIP:
     port: 8080
+    appProtocol: http
     annotations: {}
     # loadBalancerIP:
+  # Override the address the UI uses to connect to the Temporal frontend.
+  # Defaults to <fullname>-frontend.<namespace>.svc:<server.frontend.service.port>.
+  # Useful when running a proxy sidecar that intercepts gRPC traffic.
+  # temporalAddress: "localhost:7233"
+  readinessProbe:
+    initialDelaySeconds: 10
+    httpGet:
+      path: /healthz
+      port: http
   ingress:
     enabled: false
     # className:
@@ -426,6 +644,7 @@ web:
     #      - chart-example.local
   deploymentLabels: {}
   deploymentAnnotations: {}
+  deploymentStrategy: {}
   podAnnotations: {}
   podLabels: {}
   resources: {}
@@ -444,119 +663,60 @@ web:
   affinity: {}
   additionalVolumes: []
   additionalVolumeMounts: []
+  # Wire TLS for the connection from the Web UI to the frontend. Point at an
+  # existing kubernetes.io/tls secret; the chart mounts it and sets the
+  # TEMPORAL_TLS_* environment variables. The secret needs ca.crt to verify the
+  # frontend, plus tls.crt + tls.key when the frontend requires client
+  # certificates (server.tls.frontend.requireClientAuth: true).
+  tls:
+    enabled: false
+    secretName: ""
+    mountPath: /etc/temporal/tls
+    # DNS name expected in the frontend server certificate. Required when
+    # enableHostVerification is true.
+    serverName: ""
+    # Verify the frontend certificate against serverName.
+    enableHostVerification: false
   # Adjust Web UI config with environment variables:
   # https://docs.temporal.io/references/web-ui-environment-variables
   additionalEnv: []
   additionalEnvSecretName: ""
+  additionalEnvConfigMapName: ""
   containerSecurityContext: {}
   securityContext: {}
   topologySpreadConstraints: []
+  schedulerName: ""
+  runtimeClassName: ""
+  priorityClassName: ""
+  minReadySeconds: 0
   podDisruptionBudget: {}
+  serviceAccount: {}
 schema:
-  createDatabase:
-    enabled: true
-  setup:
-    enabled: true
-    backoffLimit: 100
-  update:
-    enabled: true
-    backoffLimit: 100
+  # Use Helm hooks to ensure schema setup completes before server pods start.
+  # Set to false if using Flux, Rancher or Terraform.
+  useHelmHooks: true
+  backoffLimit: 100
+  activeDeadlineSeconds: null
+  ttlSecondsAfterFinished: 86400
+  jobAnnotations: {}
   podAnnotations: {}
   podLabels: {}
   resources: {}
   containerSecurityContext: {}
   securityContext: {}
-elasticsearch:
-  enabled: true
-  replicas: 3
-  persistence:
-    enabled: false
-  imageTag: 7.17.3
-  host: elasticsearch-master-headless
-  scheme: http
-  port: 9200
-  version: "v7"
-  logLevel: "error"
-  username: ""
-  password: ""
-  visibilityIndex: "temporal_visibility_v1_dev"
-prometheus:
-  enabled: true
-  nodeExporter:
-    enabled: false
-grafana:
-  enabled: true
-  replicas: 1
-  testFramework:
-    enabled: false
-  rbac:
-    create: false
-    pspEnabled: false
-    namespaced: true
-  dashboardProviders:
-    dashboardproviders.yaml:
-      apiVersion: 1
-      providers:
-        - name: "default"
-          orgId: 1
-          folder: ""
-          type: file
-          disableDeletion: false
-          editable: true
-          options:
-            path: /var/lib/grafana/dashboards/default
-  datasources:
-    datasources.yaml:
-      apiVersion: 1
-      datasources:
-        - name: TemporalMetrics
-          type: prometheus
-          url: http://{{ .Release.Name }}-prometheus-server
-          access: proxy
-          isDefault: true
-  dashboards:
-    default:
-      server-general-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/server/server-general.json
-        datasource: TemporalMetrics
-      sdk-general-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/sdk/sdk-general.json
-        datasource: TemporalMetrics
-      misc-advanced-visibility-specific-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/advanced-visibility-specific.json
-        datasource: TemporalMetrics
-      misc-clustermonitoring-kubernetes-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/clustermonitoring-kubernetes.json
-        datasource: TemporalMetrics
-      misc-frontend-service-specific-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/frontend-service-specific.json
-        datasource: TemporalMetrics
-      misc-history-service-specific-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/history-service-specific.json
-        datasource: TemporalMetrics
-      misc-matching-service-specific-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/matching-service-specific.json
-        datasource: TemporalMetrics
-      misc-worker-service-specific-github:
-        url: https://raw.githubusercontent.com/temporalio/dashboards/helm/misc/worker-service-specific.json
-        datasource: TemporalMetrics
-cassandra:
-  enabled: true
-  persistence:
-    enabled: false
-  image:
-    repo: cassandra
-    tag: 3.11.3
-    pullPolicy: IfNotPresent
-  config:
-    cluster_size: 3
-    ports:
-      cql: 9042
-    num_tokens: 4
-    max_heap_size: 512M
-    heap_new_size: 128M
-    seed_size: 0
-  service:
-    type: ClusterIP
-mysql:
-  enabled: false
+  serviceAccount: {}
+shims:
+  # Enable compatibility with Temporal 1.29 images. Set to true if using Temporal 1.29.
+  dockerize: false
+  # Enable compatibility with Temporal 1.29 images. Set to true if using Temporal 1.29.
+  elasticsearchTool: false
+test:
+  podAnnotations: {}
+  podLabels: {}
+  securityContext: {}
+  containerSecurityContext: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  serviceAccount: {}
