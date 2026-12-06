@@ -6,7 +6,7 @@ NECTED_PG_HOST: &pgHost datastore-postgresql:5432
 NECTED_PG_USER: &pgUser nected
 NECTED_PG_PASSWORD: &pgPassword psqlPass123
 NECTED_PG_TLS_ENABLED: &pgTlsEnabled false
-NECTED_PG_HOST_VERIFICATIO: &pgHostVerification false
+NECTED_PG_HOST_VERIFICATION: &pgHostVerification false
 NECTED_ELASTIC_HOSTS: &elasticHost elasticsearch-master:9200
 NECTED_ELASTIC_USER: &elasticUser elastic
 NECTED_ELASTIC_PASSWORD: &elasticPassword esPass123

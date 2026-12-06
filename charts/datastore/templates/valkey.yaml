@@ -1,0 +1,173 @@
+{{- if .Values.valkey.enabled }}
+{{- $vk := .Values.valkey }}
+{{- $fullname := include "datastore.valkey.fullname" . }}
+{{- $labelArgs := dict "component" "valkey" "context" $ }}
+{{- if and $vk.auth.enabled (not $vk.auth.existingSecret) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "datastore.labels" $labelArgs | nindent 4 }}
+type: Opaque
+stringData:
+  password: {{ required "valkey.auth.password is required when valkey.auth.enabled is true (or set valkey.auth.existingSecret)" $vk.auth.password | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "datastore.valkey.serviceName" . }}
+  labels:
+    {{- include "datastore.labels" $labelArgs | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: tcp-redis
+      port: {{ $vk.service.port }}
+      targetPort: tcp-redis
+  selector:
+    {{- include "datastore.selectorLabels" $labelArgs | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-hl
+  labels:
+    {{- include "datastore.labels" $labelArgs | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: tcp-redis
+      port: {{ $vk.service.port }}
+      targetPort: tcp-redis
+  selector:
+    {{- include "datastore.selectorLabels" $labelArgs | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "datastore.labels" $labelArgs | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $fullname }}-hl
+  selector:
+    matchLabels:
+      {{- include "datastore.selectorLabels" $labelArgs | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datastore.labels" $labelArgs | nindent 8 }}
+      {{- with $vk.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with $vk.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $vk.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: valkey
+          image: "{{ $vk.image.repository }}:{{ $vk.image.tag }}"
+          imagePullPolicy: {{ $vk.image.pullPolicy }}
+          command: ["valkey-server"]
+          args:
+            {{- if $vk.persistence.enabled }}
+            - --appendonly
+            - "yes"
+            {{- else }}
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            {{- end }}
+            {{- if $vk.auth.enabled }}
+            - --requirepass
+            - $(VALKEY_PASSWORD)
+            {{- end }}
+            {{- with $vk.args }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with $vk.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or $vk.auth.enabled $vk.extraEnv }}
+          env:
+            {{- if $vk.auth.enabled }}
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "datastore.valkey.secretName" . }}
+                  key: {{ ternary $vk.auth.existingSecretKey "password" (not (empty $vk.auth.existingSecret)) }}
+            # read by valkey-cli in the probes
+            - name: REDISCLI_AUTH
+              value: $(VALKEY_PASSWORD)
+            {{- end }}
+            {{- with $vk.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          ports:
+            - name: tcp-redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli ping | grep -q PONG"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli ping | grep -q PONG"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          {{- with $vk.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: valkey-data
+              mountPath: /data
+      {{- if not $vk.persistence.enabled }}
+      volumes:
+        - name: valkey-data
+          emptyDir: {}
+      {{- end }}
+      {{- with $vk.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $vk.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $vk.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if $vk.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: valkey-data
+      spec:
+        accessModes:
+          {{- toYaml $vk.persistence.accessModes | nindent 10 }}
+        {{- with $vk.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $vk.persistence.size | quote }}
+  {{- end }}
+{{- end }}

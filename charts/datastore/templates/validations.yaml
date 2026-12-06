@@ -1,0 +1,38 @@
+{{- /*
+Stops an install or upgrade that would not work, with one message that says
+what to change, instead of a half-applied release.
+
+1. Values written for chart 0.1.x (Bitnami sub-charts) are no longer read, so
+   they would be ignored silently.
+2. The StatefulSets of chart 0.1.x cannot be upgraded in place: their selector
+   and volume layout differ, and the PostgreSQL data is a different major
+   version in a different directory. See "Upgrading from 0.1.x" in the README.
+*/ -}}
+{{- $legacy := list -}}
+{{- if hasKey .Values "redis" -}}
+  {{- $legacy = append $legacy "redis.*  ->  valkey.*  (image, auth, persistence, resources; master.resources becomes resources)" -}}
+{{- end -}}
+{{- range $key, $to := dict "global" "postgresql.auth (username, password, database)" "primary" "postgresql.persistence / postgresql.resources" "volumePermissions" "removed, not needed" -}}
+  {{- if hasKey $.Values.postgresql $key -}}
+    {{- $legacy = append $legacy (printf "postgresql.%s.*  ->  %s" $key $to) -}}
+  {{- end -}}
+{{- end -}}
+{{- if hasKey (.Values.postgresql.image | default dict) "registry" -}}
+  {{- $legacy = append $legacy "postgresql.image.registry  ->  removed; put the registry in postgresql.image.repository" -}}
+{{- end -}}
+{{- if $legacy -}}
+  {{- fail (printf "\n\nThese values are from datastore chart 0.1.x and are not read by chart %s:\n\n  - %s\n\nUpdate the values file (sample: https://charts.nected.io/values/datastore-values.yaml), or stay on chart 0.1.3 with --version 0.1.3.\n" .Chart.Version (join "\n  - " $legacy)) -}}
+{{- end -}}
+
+{{- $old := list -}}
+{{- range $name, $prefix := dict (include "datastore.postgresql.fullname" .) "postgresql-" (printf "%s-redis-master" .Release.Name) "redis-" -}}
+  {{- $sts := lookup "apps/v1" "StatefulSet" $.Release.Namespace $name -}}
+  {{- if $sts -}}
+    {{- if hasPrefix $prefix (dig "metadata" "labels" "helm.sh/chart" "" $sts) -}}
+      {{- $old = append $old $name -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $old -}}
+  {{- fail (printf "\n\nStatefulSet(s) from datastore chart 0.1.x found in namespace %s: %s\n\nChart %s cannot upgrade them in place. Back up PostgreSQL, uninstall the old release, then install this chart and restore: see \"Upgrading from 0.1.x\" in the datastore chart README.\n" .Release.Namespace (join ", " $old) .Chart.Version) -}}
+{{- end -}}

@@ -1,67 +1,104 @@
-nameOverride: ""
-fullnameOverride: ""
-
-# Postgresql Chart Values
+# PostgreSQL, on the official "postgres" image.
+# Service: <release>-postgresql:5432
 postgresql:
   enabled: true
   image:
-    registry: public.ecr.aws/f6k1n6r3
     repository: postgres
-    tag: 16.2.0
+    tag: "17"
     pullPolicy: IfNotPresent
-  global:
-    postgresql:
-      auth:
-        postgresPassword: nected
-        username: nected
-        password: nected
-        database: nected
-  primary:
-    persistence:
-      enabled: true
-      storageClass: "default"
-      accessModes:
-        - ReadWriteOnce
-      size: 20Gi
-    resources:
-      requests:
-        cpu: "1000m"
-        memory: "2Gi"
-    persistentVolumeClaimRetentionPolicy:
-      enabled: true
-      whenScaled: Retain
-      whenDeleted: Delete
-  volumePermissions:
+  imagePullSecrets: []
+  auth:
+    # Created on first start, together with the database, and owns it. This is
+    # the superuser of the instance: Nected and Temporal need it to create
+    # databases and extensions.
+    username: nected
+    password: nected
+    database: nected
+    # Use an existing Secret for the password instead of the value above.
+    existingSecret: ""
+    existingSecretKey: password
+  # Extra arguments for the postgres server, e.g. ["-c", "max_connections=300"]
+  args: []
+  extraEnv: []
+  persistence:
     enabled: true
-    image:
-      registry: public.ecr.aws/f6k1n6r3
-      repository: postgres
-      tag: 12-os-shell
-      digest: ""
-      pullPolicy: IfNotPresent
+    storageClass: "default"
+    accessModes:
+      - ReadWriteOnce
+    size: 20Gi
+  persistentVolumeClaimRetentionPolicy:
+    enabled: true
+    whenScaled: Retain
+    whenDeleted: Delete
+  resources:
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+  service:
+    port: 5432
+  # The official Debian based image runs as uid/gid 999 (the alpine tags use 70).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
-# Redis Chart Values
-redis:
+# Valkey (Redis compatible), on the official "valkey/valkey" image.
+# Service: <release>-redis-master:6379. The Redis name is kept so existing
+# Nected values keep working unchanged.
+valkey:
   enabled: true
   image:
-    registry: public.ecr.aws/f6k1n6r3
-    repository: redis
-    tag: 8.2.1
+    repository: valkey/valkey
+    tag: "8"
     pullPolicy: IfNotPresent
-  architecture: standalone
+  imagePullSecrets: []
   auth:
     enabled: false
-    sentinel: false
-  master:
-    count: 1
-    persistence:
-      enabled: false
-    resources:
-      requests:
-        cpu: "500m"
-        memory: "512Mi"
+    password: ""
+    # Use an existing Secret for the password instead of the value above.
+    existingSecret: ""
+    existingSecretKey: password
+  # Extra arguments for valkey-server, e.g. ["--maxmemory", "400mb"]
+  args: []
+  extraEnv: []
+  # Off by default: Nected uses it as a cache.
+  persistence:
+    enabled: false
+    storageClass: "default"
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+  service:
+    port: 6379
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
-# Elasticsearch Chart Values
+# Elasticsearch chart values.
+# Service: elasticsearch-master:9200
 elasticsearch:
   enabled: true
   replicas: 1
