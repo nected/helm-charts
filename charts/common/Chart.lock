@@ -1,6 +1,0 @@
-dependencies:
-- name: common
-  repository: oci://registry-1.docker.io/bitnamicharts
-  version: 2.40.0
-digest: sha256:f68119da2f78abb15b14f2ab4e7e0acb6823820c90a4aa1a84a51f26edff9aa8
-generated: "2026-06-17T22:34:47.228759+05:30"
