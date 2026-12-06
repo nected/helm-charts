@@ -23,7 +23,7 @@ You’ll need **three fully qualified domain names (FQDNs)** pointing to your cl
 | Service        | Requirement                         |
 |----------------|-------------------------------------|
 | PostgreSQL     | Database with create/read/write.    |
-| Redis          | Endpoint and authentication details |
+| Redis / Valkey | Endpoint and authentication details |
 | Elasticsearch  | Endpoint and authentication details |
 
 #### 📌 PostgreSQL Notes
@@ -80,6 +80,7 @@ Use Nected’s datastore chart if you don’t have PostgreSQL, Redis, or Elastic
 ```
 helm upgrade -i datastore nected/datastore -f datastore-values.yaml
 ```
+- Datastore chart 1.0.0 runs PostgreSQL 17, Valkey 8 (Redis compatible) and Elasticsearch 9 on their official images. If you already run datastore chart 0.1.x, follow [Upgrading from 0.1.x](https://github.com/nected/helm-charts/blob/main/charts/datastore/README.md#upgrading-from-01x) before upgrading.
 
 ## 🌐 Ingress Setup
 - Create `ingress.yaml` for reference download sample file.
@@ -102,6 +103,7 @@ Point each domain to your ingress controller’s external IP:
 ### 📦 Add Helm Repo
 ```
 helm repo add nected https://charts.nected.io
+helm repo update nected
 ```
 
 ### 📄 Download Sample Values Files
@@ -134,13 +136,13 @@ NECTED_UI_USER_PASSWORD: &uiUserPassword devPass123
 ```
 
 ### 🗄️ Configure PostgreSQL
-1. In `temporal-values.yaml`:
+1. In `temporal-values.yaml` (this file also takes the Elasticsearch endpoint, which Temporal uses for workflow visibility):
 ```
 NECTED_PG_HOST: &pgHost datastore-postgresql:5432
 NECTED_PG_USER: &pgUser nected
 NECTED_PG_PASSWORD: &pgPassword psqlPass123
 NECTED_PG_TLS_ENABLED: &pgTlsEnabled false
-NECTED_PG_HOST_VERIFICATIO: &pgHostVerification false
+NECTED_PG_HOST_VERIFICATION: &pgHostVerification false
 NECTED_ELASTIC_HOSTS: &elasticHost elasticsearch-master:9200
 NECTED_ELASTIC_USER: &elasticUser elastic
 NECTED_ELASTIC_PASSWORD: &elasticPassword esPass123
@@ -222,10 +224,14 @@ Uses ConfigMap:
 ```bash
 kubectl create secret generic nected-credential \
   --from-literal=MASTER_DB_PASSWORD=psqlPass123 \
-  --from-literal=ELASTIC_PASSWORD=esPass123 \
   --from-literal=DB_PASSWORD=psqlPass123 \
-  --from-literal=REDIS_PASSWORD=redisPass123
+  --from-literal=ELASTIC_PASSWORD=esPass123
 ```
+
+- Use the same passwords your PostgreSQL and Elasticsearch are configured with.
+- If your Redis / Valkey requires a password, also add `--from-literal=REDIS_PASSWORD=<password>` and `--from-literal=VIDHAAN_REDIS_PASSWORD=<password>`. Leave both out when it has no password, which is the default of the datastore chart: sending a password to a server that has none makes the connection fail.
+- If you use an Elasticsearch API key instead of a password, add `--from-literal=ELASTIC_API_KEY=<key>`.
+- Values from the Secret override the same keys in `nected-values.yaml`. The values file still writes its own copies to a ConfigMap, so blank the passwords there (for example `NECTED_PG_PASSWORD: &pgPassword ""`) once the Secret is in place.
 
 Update `nected-values.yaml`:
 
@@ -233,37 +239,42 @@ Update `nected-values.yaml`:
 existingSecret: nected-credential
 ```
 
-Update `temproal-values.yaml` add existingSecret and secretKey in persistenet and visibility section:
+Update `temporal-values.yaml`: add `existingSecret` and `secretKey` to both datastores under `server.config.persistence.datastores` (temporal chart 1.8.0 and later). The secret then takes precedence over the `password` values in the file, which can be removed.
 
 ```yaml
 server:
+  config:
     persistence:
+      datastores:
         default:
-            sql:
-                existingSecret: nected-credential
-                secretKey: DB_PASSWORD
+          sql:
+            existingSecret: nected-credential
+            secretKey: DB_PASSWORD
         visibility:
-            sql:
-                existingSecret: nected-credential
-                secretKey: DB_PASSWORD
+          elasticsearch:
+            existingSecret: nected-credential
+            secretKey: ELASTIC_PASSWORD
 ```
 
 ### 🚀 Install Nected Services
 1. Install **Temporal**:
     ```
-    helm upgrade -i temporal nected/temporal -f values/temporal-values.yaml
+    helm upgrade -i temporal nected/temporal -f temporal-values.yaml
     ```
+    Wait until the Temporal pods are running before the next step.
 2. Install **Nected**:
     ```
-    helm upgrade -i nected nected/nected -f values/nected-values.yaml
+    helm upgrade -i nected nected/nected -f nected-values.yaml
     ```
+
+> **Upgrading the Temporal chart from 0.54.x:** chart 1.8.0 and later use a different values layout. `helm upgrade` stops and lists every key that has to move. Convert your file with the script shipped in the chart, `charts/temporal/scripts/migrate-values.py temporal-values.yaml`, or stay on the old chart with `--version 0.54.2`.
 ---
 ### ✅ Access the Application
 Visit the application via your configured `<<ui-domain>>`.
 Login using default credentials defined in `nected-values.yaml`:
 ```
-NECTED_USER_EMAIL: dev@nected.ai
-NECTED_USER_PASSWORD: devPass123
+NECTED_UI_USER_NAME: dev@nected.ai
+NECTED_UI_USER_PASSWORD: devPass123
 ```
 
 **Important:** username is always an email and password should be alphanumeric at least 8 characters
