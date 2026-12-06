@@ -141,6 +141,29 @@ entries:
     version: 0.1.1
   common:
   - apiVersion: v2
+    appVersion: 0.1.8
+    created: "2026-12-06T11:41:56.084686308Z"
+    description: Nected common helm chart
+    digest: 69090c98e3133a8c8d1a20869f5df37ceddb75015d2e31532d1d1c2647824a26
+    home: https://nected.ai/
+    keywords:
+    - Nected
+    - Workflow automation
+    - BRE, Business Rule Engine
+    - Decision management platform
+    - No-Code / Low-Code Rule Engine
+    - No-Code / Low-Code Workflow automation
+    maintainers:
+    - name: Socioverse Tech Private Ltd.
+      url: https://nected.ai/
+    name: common
+    sources:
+    - https://charts.nected.io
+    type: application
+    urls:
+    - https://github.com/nected/helm-charts/releases/download/common-0.1.8/common-0.1.8.tgz
+    version: 0.1.8
+  - apiVersion: v2
     appVersion: 0.1.7
     created: "2026-06-17T17:11:20.53146885Z"
     dependencies:
@@ -14881,4 +14904,4 @@ entries:
     urls:
     - https://github.com/nected/helm-charts/releases/download/vidhaan-router-0.1.1/vidhaan-router-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-06T11:34:25.410776082Z"
+generated: "2026-12-06T11:41:56.085405269Z"
