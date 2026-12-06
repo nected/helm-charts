@@ -3243,6 +3243,35 @@ entries:
     version: 0.1.0
   nalanda:
   - apiVersion: v2
+    appVersion: op0.5.19
+    created: "2026-12-06T08:51:48.313745867Z"
+    dependencies:
+    - name: common
+      repository: https://charts.nected.io/
+      tags:
+      - nected-common
+      version: 0.x.x
+    description: Nalanda, Nected Backend API service
+    digest: 8564d5f36bc27ba999c385593ceb75852ff8e8e9d0582dc9459de447c222770d
+    home: https://nected.ai/
+    keywords:
+    - Nected
+    - Workflow automation
+    - BRE, Business Rule Engine
+    - Decision management platform
+    - No-Code / Low-Code Rule Engine
+    - No-Code / Low-Code Workflow automation
+    maintainers:
+    - name: Socioverse Tech Private Ltd.
+      url: https://nected.ai/
+    name: nalanda
+    sources:
+    - https://charts.nected.io
+    type: application
+    urls:
+    - https://github.com/nected/helm-charts/releases/download/nalanda-0.3.51/nalanda-0.3.51.tgz
+    version: 0.3.51
+  - apiVersion: v2
     appVersion: op0.5.10
     created: "2026-11-16T16:21:28.562940165Z"
     dependencies:
@@ -14785,4 +14814,4 @@ entries:
     urls:
     - https://github.com/nected/helm-charts/releases/download/vidhaan-router-0.1.1/vidhaan-router-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-04T10:39:13.978492893Z"
+generated: "2026-12-06T08:51:48.31452887Z"
