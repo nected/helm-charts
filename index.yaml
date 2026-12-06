@@ -276,6 +276,34 @@ entries:
     version: 0.1.4
   datastore:
   - apiVersion: v2
+    appVersion: 1.0.2
+    created: "2026-12-06T13:33:29.672720079Z"
+    dependencies:
+    - condition: elasticsearch.enabled
+      name: elasticsearch
+      repository: https://charts.nected.io/
+      version: 9.5.7
+    description: helm charts to install data stores requred for Nected platform
+    digest: 16555b0076bdb8b48b04010e669b171af346c6d15073e2ecf188eb5d2b963a94
+    home: https://nected.ai/
+    keywords:
+    - Nected
+    - Workflow automation
+    - BRE, Business Rule Engine
+    - Decision management platform
+    - No-Code / Low-Code Rule Engine
+    - No-Code / Low-Code Workflow automation
+    maintainers:
+    - name: Socioverse Tech Private Ltd.
+      url: https://nected.ai/
+    name: datastore
+    sources:
+    - https://charts.nected.io
+    type: application
+    urls:
+    - https://github.com/nected/helm-charts/releases/download/datastore-1.0.2/datastore-1.0.2.tgz
+    version: 1.0.2
+  - apiVersion: v2
     appVersion: 1.0.1
     created: "2026-12-06T12:45:15.228466269Z"
     dependencies:
@@ -14982,4 +15010,4 @@ entries:
     urls:
     - https://github.com/nected/helm-charts/releases/download/vidhaan-router-0.1.1/vidhaan-router-0.1.1.tgz
     version: 0.1.1
-generated: "2026-12-06T12:45:15.230105335Z"
+generated: "2026-12-06T13:33:29.673640046Z"
