@@ -31,7 +31,7 @@ konark:
   enabled: true
   replicaCount: 1
   image:
-    tag: "op0.17.3"
+    tag: "op0.17.4"
   envVars:
     # API Configuration
     VITE_API_HOST: http://nalanda.local
@@ -48,7 +48,7 @@ konark:
   resources:
     requests:
       cpu: "250m"
-      memory: "512Mi"
+      memory: "256Mi"
 
   targetGroupBinding:
     enabled: false
@@ -61,7 +61,7 @@ nalanda:
   replicaCount: 1
   customCA: *commonCustomCA
   image:
-    tag: &nalandaTag "op0.5.17"
+    tag: &nalandaTag "op0.5.19"
   existingSecretMap: *commonSecretMap
   existingSecret: *commonSecret
   envVars:
@@ -393,7 +393,7 @@ medha:
 
   resources:
     requests:
-      cpu: "500m"
+      cpu: "250m"
       memory: "1024Mi"
 
   autoscaling:
@@ -430,8 +430,8 @@ garuda:
 
   resources:
     requests:
-      cpu: "500m"
-      memory: "1024Mi"
+      cpu: "250m"
+      memory: "512Mi"
 
   autoscaling:
     enabled: false

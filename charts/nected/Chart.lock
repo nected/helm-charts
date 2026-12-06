@@ -4,7 +4,7 @@ dependencies:
   version: 0.4.16
 - name: nalanda
   repository: https://charts.nected.io/
-  version: 0.3.50
+  version: 0.3.51
 - name: medha
   repository: https://charts.nected.io/
   version: 0.2.9
@@ -20,5 +20,5 @@ dependencies:
 - name: common
   repository: https://charts.nected.io/
   version: 0.1.7
-digest: sha256:348a772f5b13d70115db04d2b92f3c718b0b57f8d0aa277b12c12c71d71558e6
-generated: "2026-11-16T22:02:13.806705+05:30"
+digest: sha256:67c4a89b353b937007836ab344df915dd21982051c35d80d2677b64b349eac0c
+generated: "2026-12-06T14:26:00.44201+05:30"
