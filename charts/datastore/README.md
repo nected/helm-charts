@@ -79,3 +79,9 @@ later). The claim is not removed by the uninstall in step 3. PostgreSQL 17
 starts empty in a new `pgdata` directory on that volume and you restore the
 backup as in step 4; the old PostgreSQL 16 files stay untouched next to it in
 the `data` directory, and can be deleted once the restore is verified.
+
+If the PostgreSQL pod then fails with
+`mkdir: cannot create directory '/var/lib/postgresql/data/pgdata': Permission denied`,
+the cluster is not applying `fsGroup` to that volume (typical for a hand-made
+PersistentVolume). Set `postgresql.persistence.fixPermissions: true` (chart
+1.0.2 and later).

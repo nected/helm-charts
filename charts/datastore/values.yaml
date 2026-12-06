@@ -26,6 +26,12 @@ postgresql:
     # storageClass, accessModes and size are then ignored. The data is kept in
     # the "pgdata" directory of that volume.
     existingClaim: ""
+    # Run a root init container that makes the postgres user the owner of the
+    # volume's top directory. Needed when the cluster does not apply fsGroup to
+    # the volume: for example a hand-made PersistentVolume without csi.fsType
+    # on the AWS EBS driver, NFS, or hostPath. Symptom without it:
+    #   mkdir: cannot create directory '/var/lib/postgresql/data/pgdata': Permission denied
+    fixPermissions: false
     storageClass: "default"
     accessModes:
       - ReadWriteOnce

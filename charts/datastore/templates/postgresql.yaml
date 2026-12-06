@@ -81,6 +81,29 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       terminationGracePeriodSeconds: 60
+      {{- if and $pg.persistence.enabled $pg.persistence.fixPermissions }}
+      initContainers:
+        # Runs as root to hand the volume root to the postgres user. Only the
+        # top directory is changed: anything already on the volume is left alone.
+        - name: fix-permissions
+          image: "{{ $pg.image.repository }}:{{ $pg.image.tag }}"
+          imagePullPolicy: {{ $pg.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - chown {{ $pg.podSecurityContext.runAsUser | default 999 }}:{{ $pg.podSecurityContext.runAsGroup | default 999 }} /var/lib/postgresql/data
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN"]
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+      {{- end }}
       containers:
         - name: postgresql
           image: "{{ $pg.image.repository }}:{{ $pg.image.tag }}"
