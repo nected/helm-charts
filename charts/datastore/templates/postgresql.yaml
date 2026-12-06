@@ -58,7 +58,7 @@ spec:
   selector:
     matchLabels:
       {{- include "datastore.selectorLabels" $labelArgs | nindent 6 }}
-  {{- if and $pg.persistence.enabled $pg.persistentVolumeClaimRetentionPolicy.enabled }}
+  {{- if and $pg.persistence.enabled (not $pg.persistence.existingClaim) $pg.persistentVolumeClaimRetentionPolicy.enabled }}
   persistentVolumeClaimRetentionPolicy:
     whenScaled: {{ $pg.persistentVolumeClaimRetentionPolicy.whenScaled }}
     whenDeleted: {{ $pg.persistentVolumeClaimRetentionPolicy.whenDeleted }}
@@ -148,6 +148,10 @@ spec:
         {{- if not $pg.persistence.enabled }}
         - name: postgres-data
           emptyDir: {}
+        {{- else if $pg.persistence.existingClaim }}
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: {{ $pg.persistence.existingClaim | quote }}
         {{- end }}
       {{- with $pg.nodeSelector }}
       nodeSelector:
@@ -161,7 +165,7 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-  {{- if $pg.persistence.enabled }}
+  {{- if and $pg.persistence.enabled (not $pg.persistence.existingClaim) }}
   volumeClaimTemplates:
     - metadata:
         name: postgres-data

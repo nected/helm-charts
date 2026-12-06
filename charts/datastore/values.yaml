@@ -22,6 +22,10 @@ postgresql:
   extraEnv: []
   persistence:
     enabled: true
+    # Use a PersistentVolumeClaim that already exists instead of creating one.
+    # storageClass, accessModes and size are then ignored. The data is kept in
+    # the "pgdata" directory of that volume.
+    existingClaim: ""
     storageClass: "default"
     accessModes:
       - ReadWriteOnce

@@ -2,3 +2,4 @@
 
 **/charts/*.tgz
 sample-values/*
+*.sql

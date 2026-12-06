@@ -71,3 +71,11 @@ kubectl exec -i datastore-postgresql-0 -- psql -U nected -d nected -q < nected-b
 5. Start Temporal and Nected again.
 
 Valkey holds cache data only, so there is nothing to migrate.
+
+### If PostgreSQL uses your own volume claim
+If the old release used `postgresql.primary.persistence.existingClaim`, set
+`postgresql.persistence.existingClaim` to the same claim (chart 1.0.1 and
+later). The claim is not removed by the uninstall in step 3. PostgreSQL 17
+starts empty in a new `pgdata` directory on that volume and you restore the
+backup as in step 4; the old PostgreSQL 16 files stay untouched next to it in
+the `data` directory, and can be deleted once the restore is verified.
