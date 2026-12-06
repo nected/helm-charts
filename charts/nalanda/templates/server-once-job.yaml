@@ -37,8 +37,20 @@ spec:
   template:
     metadata:
       name: {{ include "common.fullname" . }}-setup
+      {{- /*
+      The pod must not carry common.selectorLabels: the Deployment, Service and
+      HPA select on them, and a completed setup pod with no resource requests
+      makes the HPA report <unknown> for every metric until the pod is removed.
+      */}}
       labels:
-        {{- include "common.labels" . | nindent 8 }}
+        helm.sh/chart: {{ include "common.chart" . }}
+        app.kubernetes.io/name: {{ include "common.name" . }}-setup
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: setup
+        {{- if .Chart.AppVersion }}
+        app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+        {{- end }}
+        app.kubernetes.io/managed-by: {{ .Release.Service }}
     spec:
         containers:
           - name: setup
