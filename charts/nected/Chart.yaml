@@ -24,7 +24,7 @@ dependencies:
     condition: konark.enabled
   - name: nalanda
     repository: https://charts.nected.io/
-    version: 0.3.51
+    version: 0.3.52
     condition: nalanda.enabled
   - name: medha
     repository: https://charts.nected.io/
@@ -32,11 +32,11 @@ dependencies:
     condition: medha.enabled
   - name: vidhaan-router
     repository: https://charts.nected.io/
-    version: 0.3.44
+    version: 0.3.45
     condition: vidhaan-router.enabled
   - name: vidhaan-executer
     repository: https://charts.nected.io/
-    version: 0.3.44
+    version: 0.3.45
     condition: vidhaan-executer.enabled
   - name: garuda
     repository: https://charts.nected.io/
@@ -49,5 +49,5 @@ dependencies:
     version: 0.x.x
 
 type: application
-version: 0.4.75
-appVersion: "0.34.5"
+version: 0.4.76
+appVersion: "0.34.6"

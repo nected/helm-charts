@@ -4,21 +4,21 @@ dependencies:
   version: 0.4.16
 - name: nalanda
   repository: https://charts.nected.io/
-  version: 0.3.51
+  version: 0.3.52
 - name: medha
   repository: https://charts.nected.io/
   version: 0.2.9
 - name: vidhaan-router
   repository: https://charts.nected.io/
-  version: 0.3.44
+  version: 0.3.45
 - name: vidhaan-executer
   repository: https://charts.nected.io/
-  version: 0.3.44
+  version: 0.3.45
 - name: garuda
   repository: https://charts.nected.io/
   version: 0.3.14
 - name: common
   repository: https://charts.nected.io/
-  version: 0.1.7
-digest: sha256:67c4a89b353b937007836ab344df915dd21982051c35d80d2677b64b349eac0c
-generated: "2026-12-06T14:26:00.44201+05:30"
+  version: 0.1.8
+digest: sha256:fb670a5dff77b3dab58335a1558408d24a9501a6229c9c56190c87cbee4aefa9
+generated: "2026-12-08T17:30:13.200751+05:30"
