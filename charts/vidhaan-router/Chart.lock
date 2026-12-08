@@ -1,6 +1,6 @@
 dependencies:
 - name: common
   repository: https://charts.nected.io/
-  version: 0.1.7
-digest: sha256:423f79021421d38add2f428cbbf49c5c54aa4654c570248221dbff8c8d9269c5
-generated: "2026-09-08T12:19:44.702802+05:30"
+  version: 0.1.8
+digest: sha256:15afc47d401855020403971ade63c56b3e7eeb9912e11d5d8b6093ad0ffab075
+generated: "2026-12-08T17:26:26.473348+05:30"

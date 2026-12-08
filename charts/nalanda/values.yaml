@@ -7,7 +7,7 @@ replicaCount: 1
 image:
   repository:  &nalandaRepo public.ecr.aws/f6k1n6r3/nalanda
   pullPolicy:  IfNotPresent
-  tag: &nalandaTag "op0.5.19"
+  tag: &nalandaTag "op0.5.20"
 
 imagePullSecrets: []
 nameOverride: ""
@@ -116,6 +116,7 @@ envVars:
   # label & icon of login button
   OIDC_DISPLAY_NAME: "SSO"
   OIDC_ICON_URL: ""
+  OIDC_LOGOUT_ENABLED: "false"
 
   # Docuhub
   DOCHUB_CONFIG_MAP: '{}'
