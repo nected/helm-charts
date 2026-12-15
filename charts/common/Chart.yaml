@@ -19,7 +19,7 @@ maintainers:
 sources:
   - https://charts.nected.io
 
-appVersion: "0.1.8"
+appVersion: "0.1.9"
 type: application
-version: 0.1.8
+version: 0.1.9
 
