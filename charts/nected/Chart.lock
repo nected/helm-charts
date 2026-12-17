@@ -10,15 +10,15 @@ dependencies:
   version: 0.2.9
 - name: vidhaan-router
   repository: https://charts.nected.io/
-  version: 0.3.45
+  version: 0.3.46
 - name: vidhaan-executer
   repository: https://charts.nected.io/
-  version: 0.3.45
+  version: 0.3.46
 - name: garuda
   repository: https://charts.nected.io/
   version: 0.3.14
 - name: common
   repository: https://charts.nected.io/
   version: 0.1.8
-digest: sha256:fb670a5dff77b3dab58335a1558408d24a9501a6229c9c56190c87cbee4aefa9
-generated: "2026-12-08T17:30:13.200751+05:30"
+digest: sha256:6a12feae4ac87581bf1fc5fc9f6ec753eb878ad624c56ff6d170823b0b698b2d
+generated: "2026-12-18T00:29:30.381562+05:30"
