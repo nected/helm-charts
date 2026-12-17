@@ -19,9 +19,9 @@ maintainers:
 sources:
   - https://charts.nected.io
 
-appVersion: "op0.5.16"
+appVersion: "op0.5.17"
 type: application
-version: 0.3.45
+version: 0.3.46
 
 dependencies:
 - name: common
