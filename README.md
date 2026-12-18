@@ -236,7 +236,7 @@ kubectl create secret generic nected-credential \
 Update `nected-values.yaml`:
 
 ```yaml
-existingSecret: nected-credential
+existingSecret: &credentialSecret nected-credential
 ```
 
 Update `temporal-values.yaml`: add `existingSecret` and `secretKey` to both datastores under `server.config.persistence.datastores` (temporal chart 1.8.0 and later). The secret then takes precedence over the `password` values in the file, which can be removed.
