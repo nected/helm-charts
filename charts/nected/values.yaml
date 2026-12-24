@@ -31,7 +31,7 @@ konark:
   enabled: true
   replicaCount: 1
   image:
-    tag: "op0.17.5-1"
+    tag: "op0.17.5-2"
   envVars:
     # API Configuration
     VITE_API_HOST: http://nalanda.local
@@ -61,7 +61,7 @@ nalanda:
   replicaCount: 1
   customCA: *commonCustomCA
   image:
-    tag: &nalandaTag "op0.5.20"
+    tag: &nalandaTag "op0.5.27"
   existingSecretMap: *commonSecretMap
   existingSecret: *commonSecret
   envVars:
@@ -216,7 +216,7 @@ vidhaan-executer:
   replicaCount: 1
   customCA: *commonCustomCA
   image:
-    tag: &vidhaanTag "op0.5.17"
+    tag: &vidhaanTag "op0.5.19"
   existingSecretMap: *commonSecretMap
   existingSecret: *commonSecret
   envVars:
@@ -366,7 +366,7 @@ medha:
   replicaCount: 1
   customCA: *commonCustomCA
   image:
-    tag: "op0.3.10"
+    tag: "op0.3.12"
   existingSecret: *commonSecret
   envVars:
     DB_HOST: datastore-postgresql
@@ -409,7 +409,7 @@ garuda:
   replicaCount: 1
   customCA: *commonCustomCA
   image:
-    tag: "op0.3.10"
+    tag: "op0.3.12"
   existingSecret: *commonSecret
   envVars:
     REDIS_ENABLED: "true"
